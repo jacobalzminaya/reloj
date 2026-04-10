@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>CMD · AI</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#05050f;--bg1:#080814;--bg2:#0b0b1a;
+  --line:rgba(255,255,255,.06);--line2:rgba(255,255,255,.11);
+  --green:#00e676;--green2:#00c853;--green3:rgba(0,230,118,.08);
+  --red:#ff1744;--red2:#d50000;--red3:rgba(255,23,68,.08);
+  --gold:#ffc400;--cyan:#18ffff;--purple:#e040fb;
+  --dim:rgba(255,255,255,.22);--muted:rgba(255,255,255,.5);--text:rgba(255,255,255,.78);
+  --mono:'DM Mono',monospace;--sans:'DM Sans',sans-serif;
+}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:13px;height:100svh;overflow:hidden;display:flex;flex-direction:column;}
+::-webkit-scrollbar{width:2px}::-webkit-scrollbar-thumb{background:var(--line2);border-radius:2px}
+
+/* TOPBAR */
+#topbar{display:flex;align-items:center;gap:8px;height:42px;padding:0 14px;background:rgba(5,5,15,.98);border-bottom:1px solid var(--line);flex-shrink:0;}
+#logo{font-family:var(--mono);font-size:.76em;color:var(--cyan);letter-spacing:.2em;}
+.tb-div{width:1px;height:14px;background:var(--line2);flex-shrink:0}
+.tb-gap{flex:1}
+#bridge-wrap{display:flex;align-items:center;gap:5px}
+#bridge-dot{width:6px;height:6px;border-radius:50%;background:var(--dim);transition:background .3s;flex-shrink:0}
+#bridge-dot.on{background:var(--green);box-shadow:0 0 7px rgba(0,230,118,.5)}
+#bridge-dot.warn{background:var(--gold)}
+#bridge-label{font-family:var(--mono);font-size:.56em;color:var(--dim);letter-spacing:.07em}
+.ctrl-btn{font-family:var(--mono);font-size:.58em;padding:3px 11px;border-radius:20px;border:1px solid var(--line2);background:transparent;color:var(--dim);cursor:pointer;letter-spacing:.05em;transition:color .15s,border-color .15s;white-space:nowrap;}
+.ctrl-btn:hover{border-color:var(--muted);color:var(--text)}
+.ctrl-btn.on{background:var(--green3);border-color:rgba(0,230,118,.3);color:var(--green)}
+.ctrl-btn.danger{color:rgba(255,23,68,.5);border-color:rgba(255,23,68,.15)}
+.ctrl-btn.danger:hover{color:var(--red);border-color:rgba(255,23,68,.4)}
+#voice-btn{font-family:var(--mono);font-size:.58em;padding:3px 9px;border-radius:20px;border:1px solid var(--line2);background:transparent;color:var(--dim);cursor:pointer;transition:all .15s}
+#voice-btn.on{border-color:rgba(24,255,255,.3);color:var(--cyan)}
+
+/* MAIN */
+#main{flex:1;overflow-y:auto;display:flex;flex-direction:column;}
+
+/* SEÑAL PRINCIPAL */
+#signal-card{flex-shrink:0;padding:14px 16px 11px;border-bottom:1px solid var(--line);background:var(--bg1);transition:background .15s;}
+#signal-card.buy {background:rgba(0,45,18,.5)}
+#signal-card.sell{background:rgba(45,0,8,.5)}
+.sig-top{display:flex;align-items:center;gap:10px}
+.sig-icon-wrap{width:38px;height:38px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:1.2em;flex-shrink:0;background:var(--bg2);border:1px solid var(--line2);}
+#signal-card.buy  .sig-icon-wrap{background:rgba(0,75,28,.5);border-color:rgba(0,230,118,.2);}
+#signal-card.sell .sig-icon-wrap{background:rgba(75,0,10,.5);border-color:rgba(255,23,68,.2);}
+.sig-main{flex:1;min-width:0}
+#sig-action{font-family:var(--mono);font-size:1.0em;font-weight:500;letter-spacing:.12em;color:var(--dim)}
+#signal-card.buy  #sig-action{color:var(--green)}
+#signal-card.sell #sig-action{color:var(--red)}
+#sig-reason{font-size:.5em;color:var(--dim);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sig-conf{font-family:var(--mono);font-size:.66em;padding:3px 10px;border-radius:18px;background:var(--bg2);border:1px solid var(--line2);color:var(--dim);flex-shrink:0;white-space:nowrap}
+#signal-card.buy  #sig-conf{background:rgba(0,75,28,.4);border-color:rgba(0,230,118,.25);color:var(--green)}
+#signal-card.sell #sig-conf{background:rgba(75,0,10,.4);border-color:rgba(255,23,68,.25);color:var(--red)}
+.sig-badges{display:flex;gap:5px;margin-top:5px;flex-wrap:wrap}
+.badge{font-family:var(--mono);font-size:.42em;padding:2px 7px;border-radius:10px;display:none}
+#div-tag{background:rgba(255,23,68,.08);border:1px solid rgba(255,23,68,.2);color:var(--red)}
+#spread-warn-tag{background:rgba(255,196,0,.08);border:1px solid rgba(255,196,0,.2);color:var(--gold)}
+.prob-rows{display:flex;flex-direction:column;gap:4px;margin-top:8px}
+.prob-row{display:flex;align-items:center;gap:6px}
+.prob-lbl{font-family:var(--mono);font-size:.46em;color:var(--dim);width:12px;flex-shrink:0}
+.prob-track{flex:1;height:3px;background:rgba(255,255,255,.05);border-radius:2px;overflow:hidden}
+.prob-fill{height:100%;border-radius:2px;transition:width .2s}
+#sig-fill-g{background:var(--green2)}
+#sig-fill-r{background:var(--red2)}
+.prob-pct{font-family:var(--mono);font-size:.46em;color:var(--dim);width:28px;text-align:right;flex-shrink:0}
+
+/* LIVE TICK — borde dinámico */
+#live-panel{
+  flex-shrink:0;padding:8px 16px;
+  border-bottom:1px solid var(--line);
+  border-left:3px solid transparent;
+  transition:border-color .2s,background .2s;
+  background:var(--bg1);
+}
+#live-panel.lc-confirm  {border-left-color:var(--green);background:rgba(0,230,118,.03)}
+#live-panel.lc-weak     {border-left-color:rgba(0,200,83,.35);background:transparent}
+#live-panel.lc-warning  {border-left-color:var(--gold);background:rgba(255,196,0,.03)}
+#live-panel.lc-cancel   {border-left-color:var(--red);animation:pulse-live .7s ease-in-out infinite}
+#live-panel.lc-contradict{border-left-color:rgba(213,0,0,.5);background:rgba(255,23,68,.02)}
+@keyframes pulse-live{0%,100%{background:rgba(255,23,68,.03)}50%{background:rgba(255,23,68,.08)}}
+.live-header{display:flex;align-items:center;gap:7px;margin-bottom:6px}
+.live-lbl{font-family:var(--mono);font-size:.44em;color:var(--dim);text-transform:uppercase;letter-spacing:.08em;flex-shrink:0}
+.live-prog-track{flex:1;height:2px;background:rgba(255,255,255,.05);border-radius:1px;overflow:hidden}
+#live-progress-fill{height:100%;border-radius:1px;transition:width .6s linear}
+#live-panel.lc-confirm   #live-progress-fill{background:var(--green2)}
+#live-panel.lc-weak      #live-progress-fill{background:rgba(0,200,83,.5)}
+#live-panel.lc-warning   #live-progress-fill{background:var(--gold)}
+#live-panel.lc-cancel    #live-progress-fill{background:var(--red)}
+#live-panel.lc-contradict #live-progress-fill{background:rgba(213,0,0,.6)}
+#live-remaining{font-family:var(--mono);font-size:.44em;color:var(--dim);flex-shrink:0}
+.live-body{display:flex;align-items:center;gap:10px}
+.live-cv{position:relative;width:9px;height:30px;flex-shrink:0}
+.live-cv-wick{position:absolute;left:3px;top:0;width:2px;height:100%;background:var(--line2);border-radius:1px}
+#live-cv-body{position:absolute;left:0;width:9px;border-radius:2px;top:8px;height:14px;background:var(--green2)}
+.live-stats{display:flex;gap:9px}
+.live-stat{display:flex;flex-direction:column;align-items:center;gap:1px}
+.live-stat-lbl{font-family:var(--mono);font-size:.4em;color:var(--dim)}
+.live-stat-val{font-family:var(--mono);font-size:.5em;color:var(--muted)}
+#live-accel{font-family:var(--mono);font-size:.5em;color:var(--muted)}
+.live-str-wrap{display:flex;align-items:center;gap:5px;flex:1}
+.live-str-track{flex:1;height:3px;background:rgba(255,255,255,.05);border-radius:2px;overflow:hidden}
+#live-str-fill{height:100%;border-radius:2px;transition:width .3s,background .3s}
+#live-str{font-family:var(--mono);font-size:.5em;font-weight:500;color:var(--muted);min-width:22px;text-align:right}
+#live-confirm{
+  font-family:var(--mono);font-size:.48em;font-weight:700;
+  padding:4px 10px;border-radius:7px;margin-top:6px;
+  border:1px solid var(--line2);color:var(--dim);
+  background:rgba(255,255,255,.04);letter-spacing:.03em;
+  transition:color .2s,background .2s,border-color .2s;
+}
+
+/* HISTORIAL */
+#candle-section{flex-shrink:0;padding:5px 16px 5px;border-bottom:1px solid var(--line);background:var(--bg);display:flex;align-items:center;gap:8px}
+#candle-count-wrap{font-family:var(--mono);font-size:.44em;color:var(--dim);white-space:nowrap;flex-shrink:0}
+#candle-strip{flex:1;display:flex;align-items:flex-end;gap:2px;height:14px;overflow:hidden}
+.cv{flex-shrink:0;width:4px;border-radius:1px;opacity:.45}
+.cv.g{background:var(--green2)}.cv.r{background:var(--red2)}
+.cv.last{opacity:1}
+
+/* ACCORDION */
+.acc-item{flex-shrink:0;border-bottom:1px solid var(--line)}
+.acc-head{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:6px 16px;cursor:pointer;
+  transition:background .1s;
+  -webkit-tap-highlight-color:transparent;
+}
+.acc-head:hover{background:rgba(255,255,255,.03)}
+.acc-head.open{background:rgba(255,255,255,.02)}
+.acc-title{font-family:var(--mono);font-size:.44em;color:rgba(255,255,255,.3);text-transform:uppercase;letter-spacing:.07em}
+.acc-meta{font-family:var(--mono);font-size:.44em;color:var(--dim)}
+.acc-arrow{font-family:var(--mono);font-size:.5em;color:rgba(255,255,255,.2);transition:transform .2s;line-height:1}
+.acc-head.open .acc-arrow{transform:rotate(90deg)}
+.acc-body{display:none;padding:7px 16px 9px;background:rgba(255,255,255,.015)}
+.acc-body.open{display:block}
+
+/* Contenidos accordion */
+.ohlc-inner{display:flex;align-items:center;gap:10px}
+.candle-vis{position:relative;width:9px;height:32px;flex-shrink:0}
+.cv-wick{position:absolute;left:3px;top:0;width:2px;height:100%;background:var(--line2);border-radius:1px}
+#cv-body{position:absolute;left:0;width:9px;border-radius:2px;top:8px;height:16px;background:var(--green2)}
+.ohlc-bars{display:flex;flex-direction:column;gap:3px;flex:1}
+.ohlc-bar-row{display:flex;align-items:center;gap:5px}
+.ohlc-bar-lbl{font-family:var(--mono);font-size:.42em;color:var(--dim);width:10px;flex-shrink:0}
+.ohlc-bar-track{flex:1;height:2px;background:rgba(255,255,255,.05);border-radius:1px;overflow:hidden}
+.ohlc-bar-fill{height:100%;border-radius:1px;transition:width .15s}
+#ohlc-h-bar{background:rgba(255,255,255,.35)}
+#ohlc-l-bar{background:rgba(255,255,255,.15)}
+.ohlc-bar-val{font-family:var(--mono);font-size:.42em;color:var(--muted);width:52px;text-align:right;flex-shrink:0}
+.ohlc-stats{display:flex;flex-direction:column;gap:3px;align-items:flex-end;flex-shrink:0;min-width:68px}
+.ohlc-stat-row{display:flex;gap:4px;align-items:center}
+.ohlc-stat-lbl{font-family:var(--mono);font-size:.4em;color:var(--dim)}
+.ohlc-stat-val{font-family:var(--mono);font-size:.48em;color:var(--muted)}
+#ohlc-wick-tag{display:none;font-family:var(--mono);font-size:.4em;padding:1px 5px;border-radius:6px;background:rgba(255,196,0,.07);border:1px solid rgba(255,196,0,.2);color:var(--gold);margin-top:2px}
+#str-breakdown{display:flex;gap:3px;margin-top:5px;align-items:center}
+.str-seg{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.05);overflow:hidden}
+.str-seg-fill{height:100%;border-radius:2px;transition:width .2s}
+#str-val{font-family:var(--mono);font-size:.48em;font-weight:500;color:var(--muted);margin-left:4px;flex-shrink:0}
+
+.mini-row{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+.mini-lbl{font-family:var(--mono);font-size:.42em;color:var(--dim);width:54px;flex-shrink:0}
+.mini-bar{flex:1;height:3px;background:rgba(255,255,255,.05);border-radius:2px;overflow:hidden}
+.mini-fill{height:100%;border-radius:2px}
+.mini-val{font-family:var(--mono);font-size:.44em;color:var(--muted);min-width:40px;text-align:right;flex-shrink:0}
+
+.corr-chips{display:flex;flex-wrap:wrap;gap:4px}
+.corr-chip{font-family:var(--mono);font-size:.42em;padding:2px 6px;border-radius:7px}
+.corr-chip.ag{background:rgba(0,200,83,.06);border:1px solid rgba(0,200,83,.2);color:var(--green2)}
+.corr-chip.ar{background:rgba(213,0,0,.06);border:1px solid rgba(213,0,0,.18);color:var(--red2)}
+
+/* STATS */
+#stats-section{display:flex;border-bottom:1px solid var(--line);flex-shrink:0}
+.stat-card{flex:1;padding:7px 11px;background:var(--bg1);border-right:1px solid var(--line)}
+.stat-card:last-child{border-right:none;flex:2}
+.stat-lbl{font-family:var(--mono);font-size:.42em;color:var(--dim);text-transform:uppercase;letter-spacing:.07em;margin-bottom:2px}
+.acc-main{font-family:var(--mono);font-size:1.05em;line-height:1}
+.acc-sub,.acc-hi{font-size:.46em;color:var(--dim);margin-top:2px}
+.acc-empty{font-size:.48em;color:var(--dim)}
+#mem-count{font-family:var(--mono);font-size:.68em;color:var(--muted)}
+#mem-detail{font-size:.42em;color:var(--dim);margin-top:3px;line-height:1.5}
+
+/* ANIMATIONS */
+@keyframes pulse-g{0%,100%{box-shadow:0 0 8px rgba(0,230,118,.1)}50%{box-shadow:0 0 16px rgba(0,230,118,.35)}}
+@keyframes pulse-r{0%,100%{box-shadow:0 0 8px rgba(255,23,68,.1)}50%{box-shadow:0 0 16px rgba(255,23,68,.35)}}
+#signal-card.buy  .sig-icon-wrap{animation:pulse-g 3s ease-in-out infinite}
+#signal-card.sell .sig-icon-wrap{animation:pulse-r 3s ease-in-out infinite}
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <div id="logo">CMD·AI</div>
+  <div class="tb-div"></div>
+  <div id="bridge-wrap">
+    <div id="bridge-dot"></div>
+    <span id="bridge-label">OFFLINE</span>
+  </div>
+  <div class="tb-gap"></div>
+  <button id="auto-btn-el" class="ctrl-btn">⚫ AUTO</button>
+  <div class="tb-div"></div>
+  <button class="ctrl-btn danger" id="reset-btn">↺</button>
+  <button id="voice-btn">🔇</button>
+</div>
+
+<div id="main">
+
+  <!-- ① SEÑAL PRINCIPAL — siempre visible -->
+  <div id="signal-card" class="wait">
+    <div class="sig-top">
+      <div class="sig-icon-wrap" id="sig-icon">⏸</div>
+      <div class="sig-main">
+        <div id="sig-action">⏸ ESPERAR</div>
+        <div id="sig-reason">Acumulando velas…</div>
+      </div>
+      <div id="sig-conf">–</div>
+    </div>
+    <div class="sig-badges">
+      <span class="badge" id="div-tag">⚠ Divergencia</span>
+      <span class="badge" id="spread-warn-tag">⚠ Spread alto</span>
+    </div>
+    <div class="prob-rows">
+      <div class="prob-row">
+        <div class="prob-lbl">▲</div>
+        <div class="prob-track"><div class="prob-fill" id="sig-fill-g" style="width:50%"></div></div>
+        <div class="prob-pct" id="sig-bar-g">50%</div>
+      </div>
+      <div class="prob-row">
+        <div class="prob-lbl">▼</div>
+        <div class="prob-track"><div class="prob-fill" id="sig-fill-r" style="width:50%"></div></div>
+        <div class="prob-pct" id="sig-bar-r">50%</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ② LIVE TICK — borde dinámico, siempre visible -->
+  <div id="live-panel">
+    <div class="live-header">
+      <div class="live-lbl">Vela en curso</div>
+      <div class="live-prog-track">
+        <div id="live-progress-fill" style="width:0%"></div>
+      </div>
+      <div id="live-remaining">–</div>
+    </div>
+    <div class="live-body">
+      <div class="live-cv">
+        <div class="live-cv-wick"></div>
+        <div id="live-cv-body"></div>
+      </div>
+      <div class="live-stats">
+        <div class="live-stat">
+          <div class="live-stat-lbl">Vel.</div>
+          <div class="live-stat-val" id="live-accel">–</div>
+        </div>
+        <div class="live-stat">
+          <div class="live-stat-lbl">Cuerpo</div>
+          <div class="live-stat-val" id="live-body-pct">–</div>
+        </div>
+      </div>
+      <div class="live-str-wrap">
+        <div class="live-str-track"><div id="live-str-fill" style="width:0%"></div></div>
+        <div id="live-str">–</div>
+      </div>
+    </div>
+    <div id="live-confirm">Formando…</div>
+  </div>
+
+  <!-- ③ HISTORIAL — siempre visible -->
+  <div id="candle-section">
+    <div id="candle-count-wrap"><span id="candle-count">0</span> velas</div>
+    <div id="candle-strip"></div>
+  </div>
+
+  <!-- ACORDEÓN: Sentimiento -->
+  <div class="acc-item">
+    <div class="acc-head" data-acc="sent">
+      <span class="acc-title">Sentimiento</span>
+      <span class="acc-meta" id="meta-sent">–</span>
+      <span class="acc-arrow">›</span>
+    </div>
+    <div class="acc-body open" id="acc-sent">
+      <div class="mini-row">
+        <div class="mini-lbl">Momentum</div>
+        <div class="mini-bar"><div class="mini-fill" id="sent-fill" style="width:50%;background:var(--green2)"></div></div>
+        <div class="mini-val" id="sent-score">–</div>
+      </div>
+      <div id="sent-section" style="display:flex;align-items:center;gap:6px;margin-top:4px">
+        <div id="sent-dot" style="width:5px;height:5px;border-radius:50%;background:var(--dim);flex-shrink:0"></div>
+        <div id="sent-lbl" style="font-family:var(--mono);font-size:.44em;color:var(--dim)">–</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ACORDEÓN: OHLC + Fuerza -->
+  <div class="acc-item">
+    <div class="acc-head" data-acc="ohlc">
+      <span class="acc-title">OHLC · Fuerza</span>
+      <span class="acc-meta" id="meta-ohlc">–</span>
+      <span class="acc-arrow">›</span>
+    </div>
+    <div class="acc-body open" id="acc-ohlc">
+      <div class="ohlc-inner">
+        <div class="candle-vis"><div class="cv-wick"></div><div id="cv-body"></div></div>
+        <div class="ohlc-bars">
+          <div class="ohlc-bar-row"><div class="ohlc-bar-lbl">H</div><div class="ohlc-bar-track"><div class="ohlc-bar-fill" id="ohlc-h-bar" style="width:0%"></div></div><div class="ohlc-bar-val" id="ohlc-h-val">–</div></div>
+          <div class="ohlc-bar-row"><div class="ohlc-bar-lbl">L</div><div class="ohlc-bar-track"><div class="ohlc-bar-fill" id="ohlc-l-bar" style="width:0%"></div></div><div class="ohlc-bar-val" id="ohlc-l-val">–</div></div>
+        </div>
+        <div class="ohlc-stats">
+          <div class="ohlc-stat-row"><div class="ohlc-stat-lbl">Ticks</div><div class="ohlc-stat-val" id="ohlc-ticks">–</div></div>
+          <div class="ohlc-stat-row"><div class="ohlc-stat-lbl">Vel.</div><div class="ohlc-stat-val" id="ohlc-speed">–</div></div>
+          <div class="ohlc-stat-row"><div class="ohlc-stat-lbl">Cuerpo</div><div class="ohlc-stat-val" id="ohlc-body">–</div></div>
+          <div id="ohlc-wick-tag">Mecha</div>
+        </div>
+      </div>
+      <div id="str-breakdown">
+        <div style="font-family:var(--mono);font-size:.4em;color:var(--dim);flex-shrink:0;margin-right:3px">F</div>
+        <div class="str-seg"><div class="str-seg-fill" id="sf-body" style="width:0%;background:var(--green2)"></div></div>
+        <div class="str-seg"><div class="str-seg-fill" id="sf-ticks" style="width:0%;background:var(--cyan)"></div></div>
+        <div class="str-seg"><div class="str-seg-fill" id="sf-speed" style="width:0%;background:var(--purple)"></div></div>
+        <div class="str-seg"><div class="str-seg-fill" id="sf-wick" style="width:0%;background:var(--gold)"></div></div>
+        <div class="str-seg"><div class="str-seg-fill" id="sf-spread" style="width:0%;background:rgba(255,255,255,.3)"></div></div>
+        <div id="str-val">–</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ACORDEÓN: Sesión + Spread + ATR -->
+  <div class="acc-item">
+    <div class="acc-head" data-acc="sess">
+      <span class="acc-title">Sesión · Spread</span>
+      <span class="acc-meta" id="meta-sess">–</span>
+      <span class="acc-arrow">›</span>
+    </div>
+    <div class="acc-body" id="acc-sess">
+      <div class="mini-row">
+        <div id="sess-dot" style="width:5px;height:5px;border-radius:50%;background:#888;flex-shrink:0"></div>
+        <div id="sess-name" style="font-family:var(--mono);font-size:.44em;color:var(--muted);flex:1">–</div>
+        <div id="sess-overlap" style="display:none;font-family:var(--mono);font-size:.4em;padding:1px 5px;border-radius:8px;background:rgba(0,230,118,.07);border:1px solid rgba(0,230,118,.2);color:var(--green)">OVERLAP</div>
+      </div>
+      <div class="mini-row" id="spread-row" style="display:none">
+        <div class="mini-lbl">Spread</div>
+        <div class="mini-bar"><div class="mini-fill" id="spread-bar" style="width:0%;background:var(--gold)"></div></div>
+        <div class="mini-val"><span id="spread-mult">–</span> <span id="spread-tag" style="color:var(--dim)">–</span></div>
+      </div>
+      <div class="mini-row">
+        <div class="mini-lbl">ATR / RR</div>
+        <div id="tpsl-rr" style="font-family:var(--mono);font-size:.44em;color:var(--dim)">–</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ACORDEÓN: Correlaciones -->
+  <div class="acc-item">
+    <div class="acc-head" data-acc="corr">
+      <span class="acc-title">Correlaciones</span>
+      <span class="acc-meta" id="meta-corr">–</span>
+      <span class="acc-arrow">›</span>
+    </div>
+    <div class="acc-body" id="acc-corr">
+      <div class="corr-chips" id="corr-panel">
+        <span style="font-family:var(--mono);font-size:.42em;color:var(--dim)">Conecta el Bridge</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ACORDEÓN: Payout + Balance + Opciones -->
+  <div class="acc-item">
+    <div class="acc-head" data-acc="pay">
+      <span class="acc-title">Payout · Balance</span>
+      <span class="acc-meta" id="meta-pay">–</span>
+      <span class="acc-arrow">›</span>
+    </div>
+    <div class="acc-body" id="acc-pay">
+      <div class="mini-row">
+        <div class="mini-lbl">Payout</div>
+        <div class="mini-bar"><div class="mini-fill" id="payout-bar" style="width:0%"></div></div>
+        <div class="mini-val"><span id="payout-val">–</span> <span id="payout-tag" style="color:var(--dim)">–</span></div>
+      </div>
+      <div class="mini-row">
+        <div class="mini-lbl">Breakeven</div>
+        <div style="font-family:var(--mono);font-size:.42em;color:var(--dim)" id="breakeven-val">–</div>
+      </div>
+      <div class="mini-row">
+        <div class="mini-lbl">Balance</div>
+
+      </div>
+      <div class="mini-row" id="open-options-panel" style="display:none">
+        <div class="mini-lbl">Abiertas</div>
+        <div style="display:flex;gap:5px">
+          <span id="open-options-lbl" style="font-family:var(--mono);font-size:.42em;color:var(--dim)">0</span>
+          <span id="open-buys"  style="font-family:var(--mono);font-size:.44em;padding:1px 5px;border-radius:6px;background:rgba(0,200,83,.06);border:1px solid rgba(0,200,83,.18);color:var(--green2)">▲ 0</span>
+          <span id="open-sells" style="font-family:var(--mono);font-size:.44em;padding:1px 5px;border-radius:6px;background:rgba(213,0,0,.06);border:1px solid rgba(213,0,0,.18);color:var(--red2)">▼ 0</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STATS — siempre visible -->
+  <div id="stats-section">
+    <div class="stat-card">
+      <div class="stat-lbl">Precisión</div>
+      <div id="acc-box"><span class="acc-empty">Sin datos</span></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-lbl">Memoria IA permanente</div>
+      <div id="mem-count">0 patrones</div>
+      <div id="mem-detail"></div>
+    </div>
+  </div>
+
+</div>
+
+<script src="logic.js"></script>
+<script src="voice.js"></script>
+<script src="index_ui.js"></script>
+</body>
+</html>

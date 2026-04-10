@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>CMD·AI DATA</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  width: 290px;
+  background: #0a0a0a;
+  color: #e0e0e0;
+  font-family: 'Courier New', monospace;
+  font-size: 11px;
+}
+
+.header {
+  background: #111;
+  padding: 8px 10px;
+  border-bottom: 1px solid #222;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.header-title { font-size: 12px; font-weight: bold; color: #fff; letter-spacing: 0.1em; }
+.header-status { font-size: 10px; color: #555; }
+.header-status.on { color: #4caf50; }
+
+.section {
+  border-bottom: 1px solid #1a1a1a;
+  padding: 7px 10px;
+}
+.section-title {
+  font-size: 9px;
+  color: #444;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  margin-bottom: 5px;
+}
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 3px;
+}
+.row:last-child { margin-bottom: 0; }
+.lbl { color: #555; font-size: 10px; }
+.val { color: #ccc; font-size: 10px; text-align: right; }
+.val.green { color: #4caf50; }
+.val.red { color: #f44336; }
+.val.yellow { color: #ffb300; }
+.val.cyan { color: #18ffff; }
+.val.white { color: #fff; font-weight: bold; }
+
+.divider { height: 1px; background: #1a1a1a; margin: 4px 0; }
+
+.btn-row {
+  padding: 7px 10px;
+  display: flex;
+  gap: 6px;
+}
+.btn {
+  flex: 1;
+  padding: 6px;
+  border: 1px solid #333;
+  border-radius: 4px;
+  background: #111;
+  color: #888;
+  font-family: 'Courier New', monospace;
+  font-size: 10px;
+  cursor: pointer;
+  text-align: center;
+  transition: all .15s;
+}
+.btn:hover { border-color: #555; color: #ccc; }
+.btn.active { border-color: #4caf50; color: #4caf50; background: #0a1a0a; }
+.btn.stop   { border-color: #f44336; color: #f44336; background: #1a0a0a; }
+.btn.idx-off {
+  border-color: rgba(255,100,0,.3);
+  color: rgba(255,150,50,.7);
+  background: rgba(30,10,0,.8);
+  font-size: 9px;
+}
+.btn.idx-off:hover { border-color: rgba(255,100,0,.6); color: rgb(255,150,50); }
+
+.tf-row {
+  padding: 5px 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 1px solid #1a1a1a;
+}
+.tf-lbl { color: #444; font-size: 9px; width: 18px; }
+.tf-btns { display: flex; gap: 4px; flex: 1; }
+.tf-btn {
+  flex: 1;
+  padding: 3px 0;
+  border: 1px solid #222;
+  border-radius: 3px;
+  background: #0d0d0d;
+  color: #444;
+  font-family: 'Courier New', monospace;
+  font-size: 9px;
+  cursor: pointer;
+  text-align: center;
+}
+.tf-btn:hover { border-color: #333; color: #777; }
+.tf-btn.active { border-color: #18ffff; color: #18ffff; background: #051515; }
+
+.raw-section {
+  padding: 5px 10px;
+  border-bottom: 1px solid #1a1a1a;
+}
+.raw-title { font-size: 9px; color: #333; margin-bottom: 3px; }
+.raw-box {
+  background: #080808;
+  border: 1px solid #1a1a1a;
+  border-radius: 3px;
+  padding: 4px 6px;
+  font-size: 9px;
+  color: #3a3a3a;
+  max-height: 70px;
+  overflow-y: auto;
+  word-break: break-all;
+  line-height: 1.4;
+}
+.raw-box.active { color: #555; }
+
+/* Nota independencia */
+.indie-note {
+  padding: 4px 10px;
+  background: #060606;
+  border-bottom: 1px solid #1a1a1a;
+  font-size: 8px;
+  color: #2a2a2a;
+  letter-spacing: .04em;
+}
+.indie-note.on { color: #1a3a1a; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-title">CMD·AI DATA VIEWER</div>
+  <div class="header-status" id="h-status">● INACTIVO</div>
+</div>
+
+<!-- Indicador de independencia del index -->
+<div class="indie-note" id="indie-note">
+  Bridge independiente — datos propios del socket
+</div>
+
+<!-- CUENTA -->
+<div class="section">
+  <div class="section-title">Cuenta</div>
+  <div class="row"><span class="lbl">Balance</span><span class="val green" id="v-balance">–</span></div>
+  <div class="row"><span class="lbl">Payout</span><span class="val" id="v-payout">–</span></div>
+  <div class="row"><span class="lbl">Opciones abiertas</span><span class="val cyan" id="v-options">–</span></div>
+  <div class="row"><span class="lbl">Activo</span><span class="val white" id="v-asset">–</span></div>
+</div>
+
+<!-- VELA EN CURSO -->
+<div class="section">
+  <div class="section-title">Vela en curso (live tick)</div>
+  <div class="row"><span class="lbl">Dirección</span><span class="val" id="v-live-dir">–</span></div>
+  <div class="row"><span class="lbl">Open</span><span class="val" id="v-live-open">–</span></div>
+  <div class="row"><span class="lbl">High</span><span class="val" id="v-live-high">–</span></div>
+  <div class="row"><span class="lbl">Low</span><span class="val" id="v-live-low">–</span></div>
+  <div class="row"><span class="lbl">Close actual</span><span class="val white" id="v-live-close">–</span></div>
+  <div class="divider"></div>
+  <div class="row"><span class="lbl">Ticks</span><span class="val" id="v-live-ticks">–</span></div>
+  <div class="row"><span class="lbl">Ticks/seg</span><span class="val" id="v-live-speed">–</span></div>
+  <div class="row"><span class="lbl">Aceleración</span><span class="val" id="v-live-accel">–</span></div>
+  <div class="row"><span class="lbl">Cuerpo %</span><span class="val" id="v-live-body">–</span></div>
+  <div class="row"><span class="lbl">Mecha sup</span><span class="val" id="v-live-wtop">–</span></div>
+  <div class="row"><span class="lbl">Mecha inf</span><span class="val" id="v-live-wbot">–</span></div>
+  <div class="row"><span class="lbl">Fuerza parcial</span><span class="val" id="v-live-str">–</span></div>
+  <div class="row"><span class="lbl">Progreso vela</span><span class="val" id="v-live-prog">–</span></div>
+  <div class="row"><span class="lbl">Tiempo restante</span><span class="val" id="v-live-rem">–</span></div>
+  <div class="row"><span class="lbl">Rechazo sup</span><span class="val" id="v-live-rtop">–</span></div>
+  <div class="row"><span class="lbl">Rechazo inf</span><span class="val" id="v-live-rbot">–</span></div>
+</div>
+
+<!-- ULTIMA VELA CERRADA -->
+<div class="section">
+  <div class="section-title">Última vela cerrada</div>
+  <div class="row"><span class="lbl">Color</span><span class="val" id="v-c-color">–</span></div>
+  <div class="row"><span class="lbl">Fuerza total</span><span class="val white" id="v-c-str">–</span></div>
+  <div class="row"><span class="lbl">Open</span><span class="val" id="v-c-open">–</span></div>
+  <div class="row"><span class="lbl">High</span><span class="val" id="v-c-high">–</span></div>
+  <div class="row"><span class="lbl">Low</span><span class="val" id="v-c-low">–</span></div>
+  <div class="row"><span class="lbl">Close</span><span class="val" id="v-c-close">–</span></div>
+  <div class="row"><span class="lbl">Ticks</span><span class="val" id="v-c-ticks">–</span></div>
+  <div class="row"><span class="lbl">Spread</span><span class="val" id="v-c-spread">–</span></div>
+  <div class="row"><span class="lbl">Spread mult</span><span class="val" id="v-c-smult">–</span></div>
+  <div class="divider"></div>
+  <div class="row"><span class="lbl">F-cuerpo</span><span class="val" id="v-bd-body">–</span></div>
+  <div class="row"><span class="lbl">F-ticks</span><span class="val" id="v-bd-ticks">–</span></div>
+  <div class="row"><span class="lbl">F-velocidad</span><span class="val" id="v-bd-speed">–</span></div>
+  <div class="row"><span class="lbl">F-mechas</span><span class="val" id="v-bd-wick">–</span></div>
+  <div class="row"><span class="lbl">F-spread</span><span class="val" id="v-bd-spread">–</span></div>
+  <div class="divider"></div>
+  <div class="row"><span class="lbl">Sesión</span><span class="val" id="v-c-sess">–</span></div>
+  <div class="row"><span class="lbl">Velas totales</span><span class="val" id="v-count">–</span></div>
+</div>
+
+<!-- TEMPORALIDAD -->
+<div class="tf-row">
+  <span class="tf-lbl">TF</span>
+  <div class="tf-btns">
+    <button class="tf-btn" data-tf="5">5s</button>
+    <button class="tf-btn" data-tf="10">10s</button>
+    <button class="tf-btn" data-tf="15">15s</button>
+    <button class="tf-btn" data-tf="30">30s</button>
+    <button class="tf-btn active" data-tf="60">1m</button>
+  </div>
+</div>
+
+<!-- BOTONES PRINCIPALES -->
+<div class="btn-row">
+  <button class="btn" id="btn-toggle">▶ ACTIVAR BRIDGE</button>
+</div>
+
+<!-- BOTÓN APAGAR INDEX (separado) -->
+<div class="btn-row" style="padding-top:0">
+  <button class="btn idx-off" id="btn-disable-index">⊘ Apagar AUTO en index</button>
+</div>
+
+<!-- RAW WS -->
+<div class="raw-section">
+  <div class="raw-title">Último mensaje WS recibido</div>
+  <div class="raw-box" id="v-raw">sin datos</div>
+</div>
+
+<script src="popup.js"></script>
+</body>
+</html>

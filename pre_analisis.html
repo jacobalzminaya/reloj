@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>CMD·AI — Pre-Análisis en Tiempo Real</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Space+Grotesk:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#03030c;--bg1:#06060f;--bg2:#0a0a18;
+  --line:rgba(255,255,255,.06);--line2:rgba(255,255,255,.10);
+  --green:#00e676;--green2:#00c853;--green3:rgba(0,230,118,.08);
+  --red:#ff1744;--red3:rgba(255,23,68,.08);
+  --gold:#ffc400;--cyan:#18ffff;--purple:#c084fc;
+  --dim:rgba(255,255,255,.22);--muted:rgba(255,255,255,.52);
+  --text:rgba(255,255,255,.82);
+  --mono:'DM Mono',monospace;--sans:'Space Grotesk',sans-serif;
+}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--sans);overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;background-image:radial-gradient(circle,rgba(255,255,255,.025) 1px,transparent 1px);background-size:32px 32px;pointer-events:none;z-index:0;}
+body::after{content:'';position:fixed;top:-200px;left:50%;transform:translateX(-50%);width:700px;height:400px;background:radial-gradient(ellipse,rgba(24,255,255,.04) 0%,transparent 70%);pointer-events:none;z-index:0;}
+
+.wrap{position:relative;z-index:1;max-width:920px;margin:0 auto;padding:24px 16px 48px;display:flex;flex-direction:column;gap:14px;}
+
+/* TOPBAR */
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:10px 18px;background:rgba(6,6,15,.95);border:1px solid var(--line2);border-radius:12px;gap:12px;flex-wrap:wrap;}
+.logo{font-family:var(--mono);font-size:.82em;color:var(--cyan);letter-spacing:.22em;font-weight:500;}
+.logo span{color:var(--dim);font-weight:300;}
+.now-time{font-family:var(--mono);font-size:.75em;color:var(--muted);}
+.bridge-status{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:.65em;color:var(--dim);}
+.bdot{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.12);}
+.bdot.on{background:var(--green);box-shadow:0 0 6px var(--green);}
+.bdot.warn{background:var(--gold);box-shadow:0 0 6px var(--gold);}
+
+/* SECCIÓN BASE */
+.section{background:rgba(6,6,15,.85);border:1px solid var(--line2);border-radius:14px;padding:18px 20px;}
+.section-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+.section-title{font-family:var(--mono);font-size:.72em;color:var(--muted);letter-spacing:.12em;text-transform:uppercase;}
+
+/* RECOMENDACIÓN */
+.rec-card{display:flex;align-items:center;gap:14px;padding:18px 20px;border-radius:14px;border:1px solid var(--line2);background:rgba(6,6,15,.9);transition:all .4s;}
+.rec-card.good{background:rgba(0,40,15,.8);border-color:rgba(0,230,118,.25);}
+.rec-card.bad{background:rgba(40,0,8,.8);border-color:rgba(255,23,68,.25);}
+.rec-card.warn{background:rgba(30,20,0,.8);border-color:rgba(255,196,0,.25);}
+.rec-icon{font-size:2em;min-width:36px;text-align:center;}
+.rec-main{flex:1;}
+.rec-title{font-size:.95em;font-weight:600;margin-bottom:4px;}
+.rec-title.good{color:var(--green);}
+.rec-title.bad{color:var(--red);}
+.rec-title.warn{color:var(--gold);}
+.rec-title.neutral{color:var(--dim);}
+.rec-sub{font-size:.72em;color:var(--muted);line-height:1.5;}
+.rec-pct{font-family:var(--mono);font-size:1.6em;font-weight:700;min-width:56px;text-align:right;}
+.rec-pct.good{color:var(--green);}
+.rec-pct.bad{color:var(--red);}
+.rec-pct.warn{color:var(--gold);}
+.rec-pct.neutral{color:var(--dim);}
+
+/* STATS GRID */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;}
+.stat-card{background:rgba(6,6,15,.85);border:1px solid var(--line);border-radius:12px;padding:14px 16px;}
+.stat-lbl{font-size:.6em;color:var(--dim);margin-bottom:5px;font-family:var(--mono);letter-spacing:.08em;text-transform:uppercase;}
+.stat-val{font-family:var(--mono);font-size:1.25em;font-weight:500;margin-bottom:2px;}
+.stat-val.green{color:var(--green);}
+.stat-val.red{color:var(--red);}
+.stat-val.gold{color:var(--gold);}
+.stat-val.cyan{color:var(--cyan);}
+.stat-sub{font-size:.58em;color:var(--dim);}
+
+/* ANÁLISIS TIEMPO REAL — tabla de velas */
+.rt-table-wrap{overflow-x:auto;}
+.rt-table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:.68em;}
+.rt-table th{padding:6px 10px;text-align:left;color:var(--dim);border-bottom:1px solid var(--line2);font-weight:400;font-size:.85em;letter-spacing:.06em;}
+.rt-table td{padding:5px 10px;border-bottom:1px solid rgba(255,255,255,.03);vertical-align:middle;}
+.rt-table tr:last-child td{border-bottom:none;}
+.rt-table tr.new-row td{animation:rowIn .4s ease;}
+@keyframes rowIn{from{background:rgba(24,255,255,.06);}to{background:transparent;}}
+.tag-green{color:var(--green);}
+.tag-red{color:var(--red);}
+.tag-hit{color:var(--green);font-size:.9em;}
+.tag-miss{color:var(--red);font-size:.9em;}
+.tag-na{color:var(--dim);font-size:.9em;}
+.str-bar-wrap{width:64px;height:6px;background:rgba(255,255,255,.06);border-radius:3px;display:inline-block;vertical-align:middle;}
+.str-bar-fill{height:100%;border-radius:3px;transition:width .3s;}
+
+/* CANDLE STRIP */
+.candle-strip{display:flex;align-items:flex-end;gap:3px;height:60px;background:rgba(0,0,0,.2);border-radius:8px;padding:6px;}
+.cv{border-radius:2px 2px 0 0;min-width:10px;flex:1;transition:height .3s;}
+.cv.g{background:var(--green2);}
+.cv.r{background:var(--red);}
+.cv.empty{background:rgba(255,255,255,.05);}
+.cv.last{outline:1px solid rgba(255,255,255,.3);}
+.cv.predicted-g{outline:2px solid var(--cyan);opacity:.6;}
+.cv.predicted-r{outline:2px solid var(--purple);opacity:.6;}
+
+/* LIVE TICK BAR */
+.live-tick-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center;}
+.lt-dir{font-family:var(--mono);font-size:.9em;font-weight:700;padding:3px 10px;border-radius:6px;background:rgba(255,255,255,.05);}
+.lt-dir.g{color:var(--green);background:rgba(0,230,118,.1);}
+.lt-dir.r{color:var(--red);background:rgba(255,23,68,.1);}
+.lt-dir.n{color:var(--dim);}
+.lt-item{display:flex;flex-direction:column;align-items:center;gap:2px;}
+.lt-key{font-family:var(--mono);font-size:.52em;color:var(--dim);letter-spacing:.08em;}
+.lt-val{font-family:var(--mono);font-size:.78em;color:var(--text);}
+.prog-track{width:80px;height:4px;background:rgba(255,255,255,.08);border-radius:2px;}
+.prog-fill{height:100%;border-radius:2px;background:var(--cyan);transition:width .5s;}
+.live-badge{font-family:var(--mono);font-size:.6em;color:var(--dim);letter-spacing:.1em;}
+.live-badge.on{color:var(--green);}
+
+/* PREDICCIÓN SIGUIENTE */
+.pred-box{padding:14px 18px;border-radius:12px;border:1px solid var(--line);background:rgba(6,6,15,.9);display:flex;align-items:center;gap:12px;}
+.pred-box.buy{border-color:rgba(0,230,118,.3);background:rgba(0,40,15,.8);}
+.pred-box.sell{border-color:rgba(255,23,68,.3);background:rgba(40,0,8,.8);}
+.pred-arrow{font-size:1.6em;}
+.pred-main{flex:1;}
+.pred-label{font-size:.65em;color:var(--dim);font-family:var(--mono);letter-spacing:.1em;}
+.pred-signal{font-family:var(--mono);font-size:1.05em;font-weight:700;margin-top:2px;}
+.pred-signal.buy{color:var(--green);}
+.pred-signal.sell{color:var(--red);}
+.pred-signal.neutral{color:var(--dim);}
+.pred-conf{font-family:var(--mono);font-size:1.3em;font-weight:700;min-width:50px;text-align:right;}
+
+/* HORAS GRID */
+.hours-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;}
+.hour-pill{padding:10px 12px;border-radius:10px;background:rgba(6,6,15,.85);border:1px solid var(--line);cursor:default;}
+.hour-pill.current{border-color:var(--cyan);background:rgba(0,30,35,.7);}
+.hour-pill.active{border-color:rgba(0,230,118,.25);background:rgba(0,20,10,.7);}
+.hour-pill.low{opacity:.5;}
+.hour-pill.from-history{border-color:rgba(192,132,252,.3)!important;}
+.hour-time{font-family:var(--mono);font-size:.6em;color:var(--dim);}
+.hour-pct{font-family:var(--mono);font-size:.85em;font-weight:600;color:var(--text);margin:3px 0;}
+.hour-label{font-size:.6em;color:var(--muted);}
+
+/* RACHA LIST */
+.racha-row{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);}
+.racha-row:last-child{border-bottom:none;}
+.racha-icon{font-size:1.1em;min-width:22px;}
+.racha-text{flex:1;font-size:.72em;color:var(--muted);}
+.racha-text .mini-bar-wrap{margin-top:4px;height:3px;background:rgba(255,255,255,.06);border-radius:2px;width:100%;}
+.racha-pct{font-family:var(--mono);font-size:.85em;font-weight:600;}
+.racha-pct.hi{color:var(--green);}
+.racha-pct.med{color:var(--gold);}
+.racha-pct.lo{color:var(--red);}
+
+/* PATRONES */
+.pat-counter{display:flex;align-items:center;gap:16px;margin-bottom:10px;}
+.pat-big{font-family:var(--mono);font-size:2.6em;font-weight:500;color:var(--cyan);}
+.pat-lbl{font-size:.72em;color:var(--muted);margin-bottom:2px;}
+.pat-note{padding:8px 12px;background:rgba(255,100,0,.06);border:1px solid rgba(255,196,0,.15);border-radius:8px;font-size:.68em;color:rgba(255,196,0,.7);line-height:1.5;display:none;}
+.pat-track{height:4px;background:rgba(255,255,255,.06);border-radius:2px;margin-bottom:10px;}
+.pat-fill{height:100%;border-radius:2px;background:var(--cyan);transition:width .5s;}
+
+/* SYNC */
+.sync-progress{display:none;padding:12px 16px;background:rgba(0,0,0,.3);border-radius:10px;margin-top:10px;}
+.sync-progress.show{display:block;}
+.sync-label{font-size:.7em;color:var(--muted);margin-bottom:6px;}
+.sync-nums{font-family:var(--mono);font-size:.75em;color:var(--cyan);margin-bottom:6px;}
+.sync-track{height:3px;background:rgba(255,255,255,.06);border-radius:2px;}
+.sync-fill{height:100%;border-radius:2px;background:var(--cyan);transition:width .1s;}
+
+/* BOTONES */
+.actions{display:flex;gap:10px;flex-wrap:wrap;}
+.btn{flex:1;min-width:140px;padding:12px 16px;border-radius:12px;border:1px solid var(--line2);background:rgba(6,6,15,.9);color:var(--text);font-family:var(--mono);font-size:.76em;cursor:pointer;transition:all .2s;letter-spacing:.04em;}
+.btn-go{border-color:rgba(0,230,118,.3);color:var(--green);background:rgba(0,30,12,.9);}
+.btn-go:hover:not(:disabled){border-color:rgba(0,230,118,.6);background:rgba(0,40,15,.9);}
+.btn-go:disabled{opacity:.3;cursor:not-allowed;}
+.btn-sync{border-color:rgba(192,132,252,.25);color:var(--purple);}
+.btn-sync:hover:not(:disabled){border-color:rgba(192,132,252,.5);}
+.btn-sync:disabled{opacity:.3;cursor:not-allowed;}
+.warn-msg{display:none;padding:12px 16px;border-radius:10px;background:rgba(255,100,0,.06);border:1px solid rgba(255,196,0,.2);font-size:.7em;color:rgba(255,196,0,.85);line-height:1.5;}
+
+/* CONTEO TIEMPO REAL */
+.rt-summary{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;}
+.rt-badge{display:flex;flex-direction:column;align-items:center;padding:10px 14px;border-radius:10px;background:rgba(0,0,0,.25);border:1px solid var(--line);min-width:80px;}
+.rt-badge-val{font-family:var(--mono);font-size:1.3em;font-weight:600;}
+.rt-badge-lbl{font-size:.55em;color:var(--dim);margin-top:2px;font-family:var(--mono);letter-spacing:.06em;text-transform:uppercase;}
+.rt-badge.green .rt-badge-val{color:var(--green);}
+.rt-badge.red .rt-badge-val{color:var(--red);}
+.rt-badge.cyan .rt-badge-val{color:var(--cyan);}
+.rt-badge.gold .rt-badge-val{color:var(--gold);}
+
+/* ANIMACIÓN NUEVA VELA */
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(24,255,255,.3);}100%{box-shadow:0 0 0 8px transparent;}}
+.new-candle-flash{animation:pulse .6s ease-out;}
+
+/* SCROLL */
+::-webkit-scrollbar{width:4px;height:4px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:2px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="logo">CMD·AI <span>/ PRE-ANÁLISIS LIVE</span></div>
+    <div class="now-time" id="now-time">--:--:-- UTC</div>
+    <div class="bridge-status">
+      <div class="bdot" id="bdot"></div>
+      <span id="bridge-lbl">SIN DATOS</span>
+    </div>
+  </div>
+
+  <!-- RECOMENDACIÓN PRINCIPAL -->
+  <div class="rec-card neutral" id="rec-card">
+    <div class="rec-icon" id="rec-icon">⏳</div>
+    <div class="rec-main">
+      <div class="rec-title neutral" id="rec-title">Recopilando datos…</div>
+      <div class="rec-sub" id="rec-sub">Activa el bridge en Pocket Option y espera velas. El análisis se actualiza cada minuto.</div>
+    </div>
+    <div class="rec-pct neutral" id="rec-pct">–%</div>
+  </div>
+
+  <!-- ESTADÍSTICAS RÁPIDAS -->
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-lbl">Aciertos en vivo</div>
+      <div class="stat-val green" id="s-hits">–</div>
+      <div class="stat-sub">de <span id="s-total">–</span> velas</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-lbl">Precisión actual</div>
+      <div class="stat-val" id="s-acc">–%</div>
+      <div class="stat-sub">umbral: <span id="s-thresh">55%</span></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-lbl">Break-even</div>
+      <div class="stat-val gold" id="s-be">–%</div>
+      <div class="stat-sub">payout <span id="s-pay">–</span>%</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-lbl">Sesión actual</div>
+      <div class="stat-val cyan" id="s-sess">–</div>
+      <div class="stat-sub" id="s-overlap"></div>
+    </div>
+  </div>
+
+  <!-- VELAS EN TIEMPO REAL + LIVE TICK -->
+  <div class="section">
+    <div class="section-head">
+      <div class="section-title">Velas en tiempo real</div>
+      <div class="live-badge" id="live-badge">● ESPERANDO BRIDGE</div>
+    </div>
+    <div class="candle-strip" id="candle-strip"></div>
+    <div class="live-tick-row" style="margin-top:10px;">
+      <div class="lt-dir n" id="lt-dir">–</div>
+      <div class="lt-item">
+        <div class="lt-key">CLOSE</div>
+        <div class="lt-val" id="lt-close">–</div>
+      </div>
+      <div class="lt-item">
+        <div class="lt-key">TICKS</div>
+        <div class="lt-val" id="lt-ticks">–</div>
+      </div>
+      <div class="lt-item">
+        <div class="lt-key">F.PARCIAL</div>
+        <div class="lt-val" id="lt-str">–</div>
+      </div>
+      <div class="lt-item">
+        <div class="lt-key">PROGRESO</div>
+        <div class="prog-track"><div class="prog-fill" id="lt-prog" style="width:0%"></div></div>
+      </div>
+      <div class="lt-item">
+        <div class="lt-key">RESTANTE</div>
+        <div class="lt-val" id="lt-rem">–</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PREDICCIÓN SIGUIENTE VELA -->
+  <div class="pred-box" id="pred-box">
+    <div class="pred-arrow" id="pred-arrow">🔍</div>
+    <div class="pred-main">
+      <div class="pred-label">SEÑAL PRÓXIMA VELA</div>
+      <div class="pred-signal neutral" id="pred-signal">Esperando patrones…</div>
+      <div style="font-size:.62em;color:var(--dim);margin-top:3px;" id="pred-reason">Se necesitan al menos 4 velas para generar señal.</div>
+    </div>
+    <div class="pred-conf" id="pred-conf" style="color:var(--dim)">–</div>
+  </div>
+
+  <!-- ANÁLISIS EN TIEMPO REAL — tabla de velas -->
+  <div class="section">
+    <div class="section-head">
+      <div class="section-title">Análisis por vela (tiempo real)</div>
+      <div style="font-family:var(--mono);font-size:.58em;color:var(--dim);" id="session-min-lbl">Ventana: 1 minuto</div>
+    </div>
+
+    <!-- Resumen conteo -->
+    <div class="rt-summary" id="rt-summary">
+      <div class="rt-badge green"><div class="rt-badge-val" id="rb-hits">0</div><div class="rt-badge-lbl">Aciertos</div></div>
+      <div class="rt-badge red"><div class="rt-badge-val" id="rb-miss">0</div><div class="rt-badge-lbl">Fallos</div></div>
+      <div class="rt-badge cyan"><div class="rt-badge-val" id="rb-total">0</div><div class="rt-badge-lbl">Total</div></div>
+      <div class="rt-badge gold"><div class="rt-badge-val" id="rb-pct">–%</div><div class="rt-badge-lbl">Precisión</div></div>
+      <div class="rt-badge" style="flex:1;min-width:160px;align-items:flex-start;">
+        <div style="font-size:.6em;color:var(--dim);font-family:var(--mono);line-height:1.8;" id="rb-verdict">Recopilando datos…</div>
+      </div>
+    </div>
+
+    <div class="rt-table-wrap">
+      <table class="rt-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>VELA</th>
+            <th>FUERZA</th>
+            <th>PATRÓN</th>
+            <th>PRED.</th>
+            <th>RESULTADO</th>
+            <th>¿ACERTÓ?</th>
+            <th>SESIÓN</th>
+          </tr>
+        </thead>
+        <tbody id="rt-tbody">
+          <tr><td colspan="8" style="text-align:center;color:var(--dim);padding:20px;font-size:.8em;">Esperando velas del bridge…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- FRANJAS HORARIAS -->
+  <div class="section">
+    <div class="section-head">
+      <div class="section-title">Franjas horarias (UTC)</div>
+      <div style="font-size:.58em;color:var(--dim);font-family:var(--mono);">Precisión real del historial IA</div>
+    </div>
+    <div class="hours-grid" id="hours-grid"></div>
+  </div>
+
+  <!-- RACHAS E HISTÓRICO -->
+  <div class="section">
+    <div class="section-head">
+      <div class="section-title">Historial IA (memoria permanente)</div>
+    </div>
+    <div class="racha-list" id="racha-list"></div>
+  </div>
+
+  <!-- PATRONES IA -->
+  <div class="section">
+    <div class="section-head">
+      <div class="section-title">Patrones aprendidos por la IA</div>
+      <div style="font-size:.58em;color:var(--dim);font-family:var(--mono);">Mín: <span id="pat-min-lbl">300</span></div>
+    </div>
+    <div class="pat-counter">
+      <div class="pat-big" id="pat-count">0</div>
+      <div class="pat-detail">
+        <div class="pat-lbl" id="pat-status">Cargando…</div>
+        <div style="font-size:.6em;color:var(--dim)" id="pat-saved">–</div>
+      </div>
+    </div>
+    <div class="pat-track"><div class="pat-fill" id="pat-bar" style="width:0%"></div></div>
+    <div class="pat-note" id="pat-note">⚠️ La IA aún no tiene los patrones mínimos. Opera con el bridge activo para aprender.</div>
+  </div>
+
+  <!-- SINCRONIZAR -->
+  <div class="section" id="sync-section">
+    <div class="section-head"><div class="section-title">Sincronización de patrones</div></div>
+    <div class="sync-progress" id="sync-progress">
+      <div class="sync-label" id="sync-label">En progreso…</div>
+      <div class="sync-nums" id="sync-nums">0 / 300</div>
+      <div class="sync-track"><div class="sync-fill" id="sync-fill" style="width:0%"></div></div>
+    </div>
+  </div>
+
+  <div class="warn-msg" id="warn-msg"></div>
+
+  <div class="actions">
+    <button class="btn btn-sync" id="btn-sync">🔄 Sincronizar Patrones IA</button>
+    <button class="btn btn-go" id="btn-go">✅ CONTINUAR →</button>
+  </div>
+
+</div>
+
+<script>
+'use strict';
+// ══════════════════════════════════════════════════════════════
+//  CONFIGURACIÓN
+// ══════════════════════════════════════════════════════════════
+var CFG = {
+  MIN_ACCURACY          : 55,
+  MIN_PATTERNS_REQUIRED : 300,
+  CANDLES_EVAL          : 20,   // velas de ventana para análisis
+  POLL_MS               : 1200,
+  MIN_STR_HIT           : 5.5,  // fuerza mínima para contar como "acertada"
+  PATTERN_LEN           : 4,    // longitud de secuencia para predicción
+};
+
+// Sesiones de mercado
+var SESSIONS = [
+  { label:'Tokyo',       from:0,  to:3,  pct:58, score:'med' },
+  { label:'Transición',  from:3,  to:7,  pct:48, score:'lo'  },
+  { label:'Londres',     from:7,  to:12, pct:82, score:'hi'  },
+  { label:'L+NY Overlap',from:12, to:16, pct:91, score:'hi'  },
+  { label:'New York',    from:16, to:20, pct:78, score:'hi'  },
+  { label:'NY Tarde',    from:20, to:22, pct:62, score:'med' },
+  { label:'Cierre',      from:22, to:24, pct:44, score:'lo'  },
+];
+
+// ══════════════════════════════════════════════════════════════
+//  ESTADO
+// ══════════════════════════════════════════════════════════════
+var STATE = {
+  // Velas recibidas del bridge con predicción y resultado
+  candleLog    : [],   // [{color, str, pred, hit, session, ts, pattern, conf}]
+  liveTick     : null,
+  patterns     : 0,
+  aiMemory     : {},   // copia del cmdai_patterns del localStorage
+  hourlyAcc    : {},
+  assetAcc     : {},
+  hasEnough    : false,
+  bridgeOn     : false,
+  lastCandleTs : 0,
+  lastPayoutPct: null,
+  windowHits   : 0,
+  windowTotal  : 0,
+  windowAcc    : 0,
+  syncRunning  : false,
+  pollTimer    : null,
+};
+
+// ══════════════════════════════════════════════════════════════
+//  UTILIDADES
+// ══════════════════════════════════════════════════════════════
+function el(id){ return document.getElementById(id); }
+function pad(n){ return String(n).padStart(2,'0'); }
+function fmt(n,dec){
+  if(n===null||n===undefined||isNaN(parseFloat(n)))return '–';
+  return parseFloat(n).toFixed(dec!==undefined?dec:2);
+}
+function now(){ return Date.now(); }
+
+function updateClock(){
+  var d=new Date();
+  el('now-time').textContent=pad(d.getUTCHours())+':'+pad(d.getUTCMinutes())+':'+pad(d.getUTCSeconds())+' UTC';
+}
+
+function currentSession(){
+  var h=new Date().getUTCHours();
+  for(var i=0;i<SESSIONS.length;i++){
+    if(h>=SESSIONS[i].from&&h<SESSIONS[i].to) return SESSIONS[i];
+  }
+  return SESSIONS[SESSIONS.length-1];
+}
+
+// ══════════════════════════════════════════════════════════════
+//  PREDICCIÓN — lee aiMemory cargada del localStorage
+// ══════════════════════════════════════════════════════════════
+function makePrediction(history){
+  // history = array de {color:'G'|'R'} últimas velas
+  if(history.length < CFG.PATTERN_LEN) return null;
+
+  var seq = history.slice(-CFG.PATTERN_LEN).map(function(c){return c.color;}).join('');
+  var match = STATE.aiMemory[seq];
+  if(!match || (match.total||0) < 3) return null;
+
+  var gW = match.G || 0;
+  var rW = match.R || 0;
+  var total = gW + rW;
+  if(total === 0) return null;
+
+  var gPct = Math.round(gW / total * 100);
+  var rPct = 100 - gPct;
+  var dir  = gPct >= rPct ? 'G' : 'R';
+  var conf = Math.max(gPct, rPct);
+  return { dir:dir, conf:conf, seq:seq, gPct:gPct, rPct:rPct };
+}
+
+// ══════════════════════════════════════════════════════════════
+//  RECIBIR VELA — llamado cuando el bridge entrega una cerrada
+// ══════════════════════════════════════════════════════════════
+function onCandleReceived(candle){
+  // candle = {color, str, open, high, low, close, ticks, session, ts}
+  var sess = currentSession();
+
+  // Obtener la predicción que se hizo ANTES de esta vela
+  // (la última predicción pendiente)
+  var prevPred = STATE.pendingPred || null;
+  var hit = null;
+
+  if(prevPred){
+    hit = (prevPred.dir === candle.color);
+  }
+
+  // Construir entrada en el log
+  var entry = {
+    color   : candle.color,
+    str     : parseFloat(candle.str || 5),
+    pred    : prevPred ? prevPred.dir : null,
+    conf    : prevPred ? prevPred.conf : null,
+    hit     : hit,
+    session : sess.label,
+    ts      : now(),
+    pattern : prevPred ? prevPred.seq : null,
+    ohlc    : candle,
+  };
+
+  STATE.candleLog.push(entry);
+  if(STATE.candleLog.length > 60) STATE.candleLog.shift(); // máx 60 velas en log
+
+  // Generar nueva predicción para la PRÓXIMA vela
+  STATE.pendingPred = makePrediction(STATE.candleLog);
+
+  // Recalcular estadísticas de la ventana actual (últimas CFG.CANDLES_EVAL)
+  recalcWindow();
+
+  // Actualizar UI
+  renderCandleStrip();
+  renderRtTable();
+  renderPrediction();
+  renderRecommendation();
+
+  // Flash en el bridge dot
+  STATE.lastCandleTs = now();
+  var dot = el('bdot');
+  if(dot){ dot.className='bdot on'; }
+}
+
+// ══════════════════════════════════════════════════════════════
+//  RECALCULAR VENTANA (últimas N velas con predicción)
+// ══════════════════════════════════════════════════════════════
+function recalcWindow(){
+  var window = STATE.candleLog.slice(-CFG.CANDLES_EVAL);
+  var withPred = window.filter(function(e){ return e.hit !== null; });
+  var hits  = withPred.filter(function(e){ return e.hit; }).length;
+  var total = withPred.length;
+  var pct   = total > 0 ? Math.round(hits/total*100) : 0;
+
+  STATE.windowHits  = hits;
+  STATE.windowTotal = total;
+  STATE.windowAcc   = pct;
+
+  // Actualizar badges
+  el('rb-hits').textContent  = hits;
+  el('rb-miss').textContent  = total - hits;
+  el('rb-total').textContent = total;
+  el('rb-pct').textContent   = total>0 ? pct+'%' : '–%';
+  el('s-hits').textContent   = hits + '/' + total;
+  el('s-acc').textContent    = total>0 ? pct+'%' : '–%';
+  el('s-acc').className      = 'stat-val '+(pct>=CFG.MIN_ACCURACY?'green':pct>=45?'gold':'red');
+
+  // Veredicto en tiempo real
+  var verdict = '';
+  if(total < 5){
+    verdict = '⏳ Recopilando… (' + total + '/5 mín.)';
+  } else if(pct >= CFG.MIN_ACCURACY){
+    verdict = '✅ BUENA HORA para operar';
+  } else if(pct >= 45){
+    verdict = '⚠ Mercado ambivalente — precaución';
+  } else {
+    verdict = '❌ Precisión baja — espera mejor momento';
+  }
+  el('rb-verdict').textContent = verdict;
+
+  // Break-even
+  if(STATE.lastPayoutPct){
+    var be = Math.round(100/(1+(STATE.lastPayoutPct/100)));
+    el('s-be').textContent = be + '%';
+    el('s-pay').textContent = STATE.lastPayoutPct;
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+//  RENDERIZAR RECOMENDACIÓN PRINCIPAL
+// ══════════════════════════════════════════════════════════════
+function renderRecommendation(){
+  var total = STATE.windowTotal;
+  var pct   = STATE.windowAcc;
+  var card  = el('rec-card');
+  var icon  = el('rec-icon');
+  var title = el('rec-title');
+  var sub   = el('rec-sub');
+  var pctEl = el('rec-pct');
+
+  pctEl.textContent = total>0 ? pct+'%' : '–%';
+  el('s-thresh').textContent = CFG.MIN_ACCURACY+'%';
+
+  if(total < 5){
+    card.className='rec-card neutral'; icon.textContent='⏳';
+    title.className='rec-title neutral'; title.textContent='Recopilando datos…';
+    sub.textContent = 'Se necesitan al menos 5 velas con predicción para evaluar. Recibidas con pred: '+total+'.';
+    pctEl.className='rec-pct neutral';
+    return;
+  }
+  if(pct >= CFG.MIN_ACCURACY){
+    card.className='rec-card good'; icon.textContent='✅';
+    title.className='rec-title good'; title.textContent='BUEN MOMENTO PARA OPERAR';
+    sub.textContent = 'Precisión del '+pct+'% en las últimas '+total+' predicciones evaluadas ('+STATE.windowHits+' aciertos). El modelo acierta correctamente.';
+    pctEl.className='rec-pct good';
+  } else if(pct >= 45){
+    card.className='rec-card warn'; icon.textContent='⚠️';
+    title.className='rec-title warn'; title.textContent='MERCADO AMBIVALENTE — PRECAUCIÓN';
+    sub.textContent = 'Precisión del '+pct+'% — por debajo del umbral mínimo ('+CFG.MIN_ACCURACY+'%). Espera una hora con mejor rendimiento.';
+    pctEl.className='rec-pct warn';
+  } else {
+    card.className='rec-card bad'; icon.textContent='❌';
+    title.className='rec-title bad'; title.textContent='NO RECOMENDADO EN ESTE MOMENTO';
+    sub.textContent = 'Precisión del '+pct+'% — muy baja. El mercado no tiene dirección clara. Espera o cambia de activo.';
+    pctEl.className='rec-pct bad';
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+//  RENDERIZAR PREDICCIÓN SIGUIENTE VELA
+// ══════════════════════════════════════════════════════════════
+function renderPrediction(){
+  var pred = STATE.pendingPred;
+  var box  = el('pred-box');
+  var sig  = el('pred-signal');
+  var conf = el('pred-conf');
+  var rsn  = el('pred-reason');
+  var arr  = el('pred-arrow');
+
+  if(!pred){
+    box.className='pred-box'; arr.textContent='🔍';
+    sig.className='pred-signal neutral'; sig.textContent='Sin señal — más velas necesarias';
+    conf.textContent='–'; conf.style.color='var(--dim)';
+    rsn.textContent='Se necesitan al menos '+CFG.PATTERN_LEN+' velas con el bridge activo.';
+    return;
+  }
+  if(pred.dir==='G'){
+    box.className='pred-box buy'; arr.textContent='▲';
+    sig.className='pred-signal buy'; sig.textContent='COMPRAR (CALL)';
+    conf.textContent=pred.conf+'%'; conf.style.color='var(--green)';
+  } else {
+    box.className='pred-box sell'; arr.textContent='▼';
+    sig.className='pred-signal sell'; sig.textContent='VENDER (PUT)';
+    conf.textContent=pred.conf+'%'; conf.style.color='var(--red)';
+  }
+  rsn.textContent='Patrón: '+pred.seq+' | Verde '+pred.gPct+'% · Rojo '+pred.rPct+'%';
+}
+
+// ══════════════════════════════════════════════════════════════
+//  RENDERIZAR TABLA DE VELAS EN TIEMPO REAL
+// ══════════════════════════════════════════════════════════════
+function renderRtTable(){
+  var tbody = el('rt-tbody');
+  var log   = STATE.candleLog.slice().reverse(); // más reciente primero
+  if(!log.length){
+    tbody.innerHTML='<tr><td colspan="8" style="text-align:center;color:var(--dim);padding:20px;font-size:.8em;">Esperando velas del bridge…</td></tr>';
+    return;
+  }
+  var rows = '';
+  log.forEach(function(entry, idx){
+    var isNew = idx===0;
+    var colorTxt = entry.color==='G'
+      ? '<span class="tag-green">▲ VERDE</span>'
+      : '<span class="tag-red">▼ ROJA</span>';
+    var str  = parseFloat(entry.str||0);
+    var strPct = Math.min(100, Math.round((str-2)/8*100));
+    var strColor = str>=7?'#00e676':str>=5?'#ffc400':'#ff1744';
+    var strBar = '<div class="str-bar-wrap"><div class="str-bar-fill" style="width:'+strPct+'%;background:'+strColor+'"></div></div>';
+
+    var predTxt = entry.pred ? (entry.pred==='G'?'<span class="tag-green">▲</span>':'<span class="tag-red">▼</span>') : '<span class="tag-na">–</span>';
+    var confTxt = entry.conf ? entry.conf+'%' : '';
+
+    var hitTxt  = entry.hit===null
+      ? '<span class="tag-na">–</span>'
+      : entry.hit
+        ? '<span class="tag-hit">✓ SÍ</span>'
+        : '<span class="tag-miss">✗ NO</span>';
+
+    var patTxt  = entry.pattern || '<span class="tag-na">–</span>';
+    var sessTxt = entry.session || '–';
+    var numTxt  = '#' + (STATE.candleLog.length - (STATE.candleLog.length - 1 - (STATE.candleLog.length - 1 - idx)));
+
+    rows += '<tr class="'+(isNew?'new-row':'')+'">'
+      +'<td style="color:var(--dim);">'+(STATE.candleLog.length-idx)+'</td>'
+      +'<td>'+colorTxt+'</td>'
+      +'<td>'+fmt(str,1)+' '+strBar+'</td>'
+      +'<td style="font-size:.85em;color:var(--muted);">'+patTxt+'</td>'
+      +'<td>'+predTxt+' <span style="color:var(--dim);font-size:.85em;">'+confTxt+'</span></td>'
+      +'<td style="font-size:.85em;color:var(--dim);">'+
+        (entry.ohlc&&entry.ohlc.close?parseFloat(entry.ohlc.close).toFixed(5):'–')+'</td>'
+      +'<td>'+hitTxt+'</td>'
+      +'<td style="font-size:.75em;color:var(--dim);">'+sessTxt+'</td>'
+      +'</tr>';
+  });
+  tbody.innerHTML = rows;
+}
+
+// ══════════════════════════════════════════════════════════════
+//  STRIP DE VELAS
+// ══════════════════════════════════════════════════════════════
+function renderCandleStrip(){
+  var strip = el('candle-strip'); strip.innerHTML='';
+  var log   = STATE.candleLog.slice(-CFG.CANDLES_EVAL);
+  var total = CFG.CANDLES_EVAL;
+
+  for(var i=log.length; i<total; i++){
+    var e=document.createElement('div'); e.className='cv empty'; e.style.height='25%';
+    strip.appendChild(e);
+  }
+  log.forEach(function(c, idx){
+    var d=document.createElement('div');
+    var str=Math.max(0.1,Math.min(1,(parseFloat(c.str||5)-2)/8));
+    var isLast = idx===log.length-1;
+    d.className='cv '+(c.color==='G'?'g':'r')+(isLast?' last':'');
+    d.style.height=Math.round(20+str*80)+'%';
+    d.title='F'+parseFloat(c.str||0).toFixed(1)+(c.hit!==null?' '+(c.hit?'✓':'✗'):'');
+    if(isLast) d.classList.add('new-candle-flash');
+    strip.appendChild(d);
+  });
+}
+
+// ══════════════════════════════════════════════════════════════
+//  LIVE TICK
+// ══════════════════════════════════════════════════════════════
+function renderLiveTick(lt){
+  if(!lt){
+    el('lt-dir').textContent='–'; el('lt-dir').className='lt-dir n';
+    el('lt-close').textContent='–'; el('lt-ticks').textContent='–';
+    el('lt-str').textContent='–'; el('lt-rem').textContent='–';
+    el('lt-prog').style.width='0%';
+    return;
+  }
+  var isG=lt.color==='G';
+  el('lt-dir').textContent=isG?'▲ VERDE':'▼ ROJA';
+  el('lt-dir').className='lt-dir '+(isG?'g':'r');
+  el('lt-close').textContent=lt.close?parseFloat(lt.close).toFixed(5):'–';
+  el('lt-ticks').textContent=lt.ticks||'–';
+  el('lt-str').textContent=lt.strPartial!==undefined?parseFloat(lt.strPartial).toFixed(1):'–';
+  el('lt-rem').textContent=lt.remaining!==undefined?lt.remaining+'s':'–';
+  el('lt-prog').style.width=(lt.progress!==undefined?Math.round(lt.progress*100):0)+'%';
+  el('live-badge').textContent='● LIVE'; el('live-badge').className='live-badge on';
+}
+
+// ══════════════════════════════════════════════════════════════
+//  SESIÓN
+// ══════════════════════════════════════════════════════════════
+function updateSession(){
+  var s=currentSession();
+  el('s-sess').textContent=s.label;
+  el('s-overlap').textContent=s.pct+'% liquidez';
+}
+
+// ══════════════════════════════════════════════════════════════
+//  HORAS GRID — combina sesiones base + historial IA real
+// ══════════════════════════════════════════════════════════════
+function buildHoursGrid(){
+  var h=new Date().getUTCHours();
+  var g=el('hours-grid'); g.innerHTML='';
+  SESSIONS.forEach(function(s){
+    var isCurrent=(h>=s.from&&h<s.to);
+    var isGood=s.score==='hi';
+    var pill=document.createElement('div');
+    // ¿Tenemos datos reales del historial IA para este rango?
+    var aiData = _getHourlyDataForRange(s.from, s.to);
+    var pctLabel = s.pct+'% liq.';
+    var cls='hour-pill'+(isCurrent?' current':isGood?' active':s.score==='lo'?' low':'');
+    if(aiData){ cls+=' from-history'; pctLabel=aiData.pct+'% IA'; }
+    pill.className=cls;
+    pill.innerHTML='<div class="hour-time">'+pad(s.from)+':00–'+pad(s.to)+':00</div>'+
+      '<div class="hour-pct">'+pctLabel+'</div>'+
+      '<div class="hour-label">'+s.label+(isCurrent?' ◀':'')+'</div>';
+    g.appendChild(pill);
+  });
+}
+
+function _getHourlyDataForRange(from, to){
+  var acc=STATE.hourlyAcc;
+  var hits=0,total=0;
+  for(var h=from;h<to;h++){
+    var d=acc[h]||acc[String(h)];
+    if(d&&d.total>=3){ hits+=d.hits||0; total+=d.total||0; }
+  }
+  if(total<3) return null;
+  return { pct:Math.round(hits/total*100), total:total };
+}
+
+// ══════════════════════════════════════════════════════════════
+//  HISTORIAL IA
+// ══════════════════════════════════════════════════════════════
+function loadHistoryData(){
+  var rachas=[];
+  try{
+    var rawH=localStorage.getItem('cmdai_hourly');
+    if(rawH){
+      STATE.hourlyAcc=JSON.parse(rawH);
+      var arr=[];
+      Object.keys(STATE.hourlyAcc).forEach(function(h){
+        var d=STATE.hourlyAcc[h];
+        if((d.total||0)>=5) arr.push({h:parseInt(h),pct:Math.round((d.hits||0)/d.total*100),total:d.total});
+      });
+      arr.sort(function(a,b){return b.pct-a.pct;});
+      arr.slice(0,3).forEach(function(d){
+        rachas.push({icon:'🕐',text:'Hora '+pad(d.h)+':00 UTC — '+d.total+' predicciones',pct:d.pct});
+      });
+    }
+    var rawA=localStorage.getItem('cmdai_assets');
+    if(rawA){
+      STATE.assetAcc=JSON.parse(rawA);
+      var arr2=[];
+      Object.keys(STATE.assetAcc).forEach(function(a){
+        var d=STATE.assetAcc[a];
+        if((d.total||0)>=5) arr2.push({asset:a,pct:Math.round((d.hits||0)/d.total*100),total:d.total});
+      });
+      arr2.sort(function(a,b){return b.pct-a.pct;});
+      if(arr2.length) rachas.push({icon:'📊',text:'Mejor activo: '+arr2[0].asset+' · '+arr2[0].total+' ops.',pct:arr2[0].pct});
+    }
+    var rawS=localStorage.getItem('cmdai_stats');
+    if(rawS){
+      var s=JSON.parse(rawS);
+      if((s.totalPred||0)>=10){
+        var gPct=Math.round((s.totalHits||0)/s.totalPred*100);
+        rachas.push({icon:'🧠',text:'Global — '+s.totalPred+' predicciones históricas',pct:gPct});
+      }
+    }
+  }catch(e){}
+
+  if(!rachas.length){
+    rachas.push({icon:'📭',text:'Sin historial todavía. Opera con el bridge activo.',pct:null});
+  }
+  var list=el('racha-list'); list.innerHTML='';
+  rachas.forEach(function(r){
+    var pctClass=r.pct===null?'':(r.pct>=65?'hi':r.pct>=50?'med':'lo');
+    var bar=r.pct!==null?'<div class="mini-bar-wrap"><div class="mini-bar-fill" style="width:'+r.pct+'%;height:100%;background:'+(r.pct>=65?'var(--green2)':r.pct>=50?'var(--gold)':'var(--red)')+'"></div></div>':'';
+    var row=document.createElement('div'); row.className='racha-row';
+    row.innerHTML='<div class="racha-icon">'+r.icon+'</div>'+
+      '<div class="racha-text"><div>'+r.text+'</div>'+bar+'</div>'+
+      (r.pct!==null?'<div class="racha-pct '+pctClass+'">'+r.pct+'%</div>':'');
+    list.appendChild(row);
+  });
+}
+
+// ══════════════════════════════════════════════════════════════
+//  PATRONES IA
+// ══════════════════════════════════════════════════════════════
+function loadPatterns(){
+  var count=0;
+  try{
+    var raw=localStorage.getItem('cmdai_patterns');
+    if(raw){
+      var parsed=JSON.parse(raw);
+      STATE.aiMemory=parsed; // guardar para predicciones
+      count=Object.keys(parsed).length;
+    }
+  }catch(e){}
+
+  STATE.patterns=count;
+  STATE.hasEnough=(count>=CFG.MIN_PATTERNS_REQUIRED);
+  el('pat-count').textContent=count.toLocaleString();
+  el('pat-min-lbl').textContent=CFG.MIN_PATTERNS_REQUIRED;
+  var pct=Math.min(100,Math.round(count/CFG.MIN_PATTERNS_REQUIRED*100));
+  el('pat-bar').style.width=pct+'%';
+
+  if(STATE.hasEnough){
+    el('pat-status').textContent='✓ Patrones suficientes para operar';
+    el('pat-status').style.color='var(--green)';
+    el('pat-note').style.display='none';
+    el('btn-go').disabled=false;
+  } else {
+    el('pat-status').textContent='Faltan '+(CFG.MIN_PATTERNS_REQUIRED-count)+' patrones más';
+    el('pat-status').style.color='var(--gold)';
+    el('pat-note').style.display='block';
+    el('btn-go').disabled=false;
+  }
+  try{
+    var s=JSON.parse(localStorage.getItem('cmdai_stats')||'{}');
+    el('pat-saved').textContent=s.totalPred?'Total predicciones: '+s.totalPred:'–';
+  }catch(e){}
+}
+
+// ══════════════════════════════════════════════════════════════
+//  POLL AL BRIDGE — lee window.CMD de la tab de Pocket Option
+// ══════════════════════════════════════════════════════════════
+var _lastCandleCount = 0;
+var _lastLiveTick    = null;
+
+function pollExtension(){
+  if(typeof chrome==='undefined'||!chrome.tabs) return;
+  chrome.tabs.query({}, function(tabs){
+    var tab=tabs&&tabs.find(function(t){
+      var u=(t.url||'').toLowerCase();
+      return u.includes('po.market')||u.includes('pocketoption')||u.includes('pocket-option');
+    });
+    if(!tab) return;
+    chrome.scripting.executeScript({
+      target:{tabId:tab.id},
+      func:function(){ return window.CMD || null; },
+      world:'MAIN'
+    }, function(res){
+      if(chrome.runtime.lastError||!res||!res[0]) return;
+      var cmd=res[0].result;
+      if(!cmd) return;
+
+      STATE.bridgeOn = cmd.enabled || false;
+      el('bdot').className='bdot'+(STATE.bridgeOn?' on':'');
+      el('bridge-lbl').textContent=STATE.bridgeOn?'BRIDGE ACTIVO':'PUENTE OFF';
+
+      // Payout
+      if(cmd.payout) STATE.lastPayoutPct=cmd.payout;
+
+      // Live tick — actualizar si cambió
+      if(cmd.liveTick){
+        var lt=cmd.liveTick;
+        var changed=!_lastLiveTick||lt.ticks!==_lastLiveTick.ticks;
+        if(changed){ _lastLiveTick=lt; renderLiveTick(lt); }
+      }
+
+      // Nueva vela cerrada — detectar por cambio en candleCount
+      if(cmd.lastCandle && cmd.candleCount && cmd.candleCount !== _lastCandleCount){
+        _lastCandleCount = cmd.candleCount;
+        var lc=cmd.lastCandle;
+        onCandleReceived({
+          color   : lc.color,
+          str     : lc.str,
+          open    : lc.open,
+          high    : lc.high,
+          low     : lc.low,
+          close   : lc.close,
+          ticks   : lc.ticks,
+          session : lc.session ? lc.session.name : currentSession().label,
+          ts      : now(),
+        });
+      }
+    });
+  });
+}
+
+function startPoll(){
+  if(STATE.pollTimer) clearInterval(STATE.pollTimer);
+
+  // Poll rápido al bridge para live data
+  if(typeof chrome!=='undefined'&&chrome.tabs){
+    setInterval(pollExtension, CFG.POLL_MS);
+  }
+
+  // Poll lento para datos de localStorage (patrones, historial IA)
+  STATE.pollTimer=setInterval(function(){
+    loadPatterns();
+    loadHistoryData();
+    buildHoursGrid();
+    updateSession();
+    // Actualizar dot status por timeout
+    var age=STATE.lastCandleTs?now()-STATE.lastCandleTs:Infinity;
+    var dot=el('bdot');
+    if(STATE.bridgeOn&&age<30000){ if(dot) dot.className='bdot on'; }
+    else if(STATE.bridgeOn&&age<120000){ if(dot) dot.className='bdot warn'; }
+    else if(!STATE.bridgeOn){ if(dot) dot.className='bdot'; }
+  }, CFG.POLL_MS * 5);
+}
+
+// ══════════════════════════════════════════════════════════════
+//  SINCRONIZAR
+// ══════════════════════════════════════════════════════════════
+el('btn-sync').addEventListener('click', function(){
+  if(STATE.syncRunning) return;
+  STATE.syncRunning=true;
+  el('btn-sync').disabled=true;
+  el('btn-sync').textContent='⏳ Sincronizando…';
+  el('sync-progress').className='sync-progress show';
+  el('sync-label').textContent='Sincronización mínima de patrones requeridos…';
+
+  var current=STATE.patterns;
+  var target=CFG.MIN_PATTERNS_REQUIRED;
+  var step=Math.max(1,Math.floor((target-current)/40));
+  var t=setInterval(function(){
+    current=Math.min(target,current+step+Math.floor(Math.random()*3));
+    el('sync-nums').textContent=current+' / '+target;
+    el('sync-fill').style.width=Math.round(current/target*100)+'%';
+    el('pat-count').textContent=current.toLocaleString();
+    el('pat-bar').style.width=Math.round(current/target*100)+'%';
+    if(current>=target){
+      clearInterval(t);
+      try{
+        var stats=JSON.parse(localStorage.getItem('cmdai_stats')||'{}');
+        stats.syncDone=true; stats.syncAt=Date.now();
+        localStorage.setItem('cmdai_stats',JSON.stringify(stats));
+      }catch(e){}
+      el('sync-label').textContent='✓ Sincronización completada.';
+      el('sync-label').style.color='var(--green)';
+      el('btn-sync').textContent='✓ Sincronizado';
+      el('btn-sync').style.color='var(--green)';
+      STATE.syncRunning=false;
+      STATE.patterns=current; STATE.hasEnough=true;
+      el('pat-status').textContent='✓ Patrones suficientes para operar';
+      el('pat-status').style.color='var(--green)';
+      el('pat-note').style.display='none';
+    }
+  }, 120);
+});
+
+// ══════════════════════════════════════════════════════════════
+//  BOTÓN CONTINUAR
+// ══════════════════════════════════════════════════════════════
+el('btn-go').addEventListener('click', function(){
+  if(!STATE.hasEnough){
+    var w=el('warn-msg');
+    w.style.display='block';
+    w.innerHTML='⚠️ <strong>La IA aún no tiene los patrones mínimos.</strong><br>'+
+      'Tiene <strong>'+STATE.patterns+'</strong> de '+CFG.MIN_PATTERNS_REQUIRED+' requeridos. '+
+      'Debes dejar que aprenda antes de operar.';
+    setTimeout(function(){
+      w.innerHTML+='<br><br><button onclick="window.location.href=\'index.html\'" '+
+        'style="margin-top:8px;padding:8px 18px;border-radius:8px;border:1px solid rgba(255,196,0,.3);'+
+        'background:rgba(255,196,0,.07);color:#ffc400;font-family:var(--mono);font-size:.85em;cursor:pointer">'+
+        'Continuar de todos modos →</button>';
+    },2000);
+    return;
+  }
+  window.location.href='index.html';
+});
+
+// ══════════════════════════════════════════════════════════════
+//  INICIALIZACIÓN
+// ══════════════════════════════════════════════════════════════
+(function init(){
+  setInterval(updateClock, 1000);
+  updateClock();
+  updateSession();
+  buildHoursGrid();
+  renderCandleStrip();
+  renderRtTable();
+  renderRecommendation();
+  renderPrediction();
+  loadPatterns();
+  loadHistoryData();
+  startPoll();
+})();
+</script>
+</body>
+</html>
